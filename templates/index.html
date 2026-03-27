@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>YouTube Audio Extractor</title>
+    <meta name="description" content="YouTube動画からMP3音声を簡単に抽出・ダウンロード">
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+
+<body>
+    <div class="container">
+        <!-- Header -->
+        <div class="header">
+            <div class="header-icon">🎵</div>
+            <h1>YouTube Audio Extractor</h1>
+            <p>URLを貼るだけで、高音質MP3をダウンロード</p>
+        </div>
+
+        <!-- Main Card -->
+        <div class="card">
+            <div class="input-group">
+                <label for="urlInput">YouTube URL</label>
+                <div class="url-input-wrapper">
+                    <input type="url" id="urlInput" class="url-input" placeholder="https://www.youtube.com/watch?v=..."
+                        autocomplete="off" spellcheck="false">
+                    <button class="btn btn-primary" id="extractBtn" onclick="handleExtract()">
+                        <span id="btnIcon">🚀</span>
+                        <span id="btnText">抽出</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Error Message -->
+            <div class="error-message" id="errorMessage">
+                <span>⚠️</span>
+                <span id="errorText"></span>
+            </div>
+
+            <!-- Video Info -->
+            <div class="video-info" id="videoInfo">
+                <div class="video-info-content">
+                    <div class="video-thumbnail">
+                        <img id="videoThumbnail" src="" alt="サムネイル">
+                    </div>
+                    <div class="video-details">
+                        <div class="video-title" id="videoTitle"></div>
+                        <div class="video-meta">
+                            <div class="video-meta-item">
+                                <span class="icon">👤</span>
+                                <span id="videoChannel"></span>
+                            </div>
+                            <div class="video-meta-item">
+                                <span class="icon">⏱️</span>
+                                <span id="videoDuration"></span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Progress -->
+            <div class="progress-section" id="progressSection">
+                <div class="progress-bar-container">
+                    <div class="progress-bar" id="progressBar"></div>
+                </div>
+                <div class="progress-text">
+                    <div class="progress-status">
+                        <div class="progress-spinner"></div>
+                        <span id="progressStatus">準備中...</span>
+                    </div>
+                    <span id="progressPercent">0%</span>
+                </div>
+            </div>
+
+            <!-- Download Section -->
+            <div class="download-section" id="downloadSection">
+                <div class="success-badge">
+                    <span class="icon">✅</span>
+                    <span>音声の抽出が完了しました</span>
+                </div>
+                <a id="downloadLink" class="btn btn-download" href="#" download>
+                    📥 MP3をダウンロード
+                </a>
+                <button class="btn btn-new" onclick="resetForNew()">
+                    🔄 別の動画を抽出する
+                </button>
+            </div>
+        </div>
+
+        <div class="footer">
+            YouTube Audio Extractor &mdash; 個人利用のみ
+        </div>
+    </div>
+
+    <script>
+        const urlInput = document.getElementById('urlInput');
+        const extractBtn = document.getElementById('extractBtn');
+        const btnIcon = document.getElementById('btnIcon');
+        const btnText = document.getElementById('btnText');
+        const errorMessage = document.getElementById('errorMessage');
+        const errorText = document.getElementById('errorText');
+        const videoInfo = document.getElementById('videoInfo');
+        const progressSection = document.getElementById('progressSection');
+        const progressBar = document.getElementById('progressBar');
+        const progressStatus = document.getElementById('progressStatus');
+        const progressPercent = document.getElementById('progressPercent');
+        const downloadSection = document.getElementById('downloadSection');
+        const downloadLink = document.getElementById('downloadLink');
+
+        let eventSource = null;
+
+        // Enter key support
+        urlInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') handleExtract();
+        });
+
+        // Paste detection - auto start on paste
+        urlInput.addEventListener('paste', () => {
+            setTimeout(() => {
+                const val = urlInput.value.trim();
+                if (val && isYouTubeUrl(val)) {
+                    handleExtract();
+                }
+            }, 100);
+        });
+
+        function isYouTubeUrl(url) {
+            return /(?:youtube\.com\/(?:watch|shorts)|youtu\.be\/)/.test(url);
+        }
+
+        function resetUI() {
+            errorMessage.classList.remove('visible');
+            videoInfo.classList.remove('visible');
+            progressSection.classList.remove('visible');
+            downloadSection.classList.remove('visible');
+            progressBar.style.width = '0%';
+            progressPercent.textContent = '0%';
+            progressStatus.textContent = '準備中...';
+            if (eventSource) {
+                eventSource.close();
+                eventSource = null;
+            }
+        }
+
+        function resetForNew() {
+            resetUI();
+            urlInput.value = '';
+            urlInput.focus();
+            setLoading(false);
+        }
+
+        function showError(msg) {
+            errorText.textContent = msg;
+            errorMessage.classList.add('visible');
+        }
+
+        function setLoading(loading) {
+            extractBtn.disabled = loading;
+            if (loading) {
+                btnIcon.textContent = '⏳';
+                btnText.textContent = '処理中...';
+            } else {
+                btnIcon.textContent = '🚀';
+                btnText.textContent = '抽出';
+            }
+        }
+
+        async function handleExtract() {
+            const url = urlInput.value.trim();
+            if (!url) {
+                showError('URLを入力してください。');
+                return;
+            }
+
+            resetUI();
+            setLoading(true);
+
+            try {
+                // 統合エンドポイント: 情報取得 + ダウンロード開始を1回で
+                const res = await fetch('/extract', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ url }),
+                });
+
+                const data = await res.json();
+
+                if (!res.ok) {
+                    showError(data.error || 'エラーが発生しました。');
+                    setLoading(false);
+                    return;
+                }
+
+                // 進捗追跡 (SSE)
+                progressSection.classList.add('visible');
+                const taskId = data.task_id;
+
+                let retryCount = 0;
+                const maxRetries = 3;
+
+                function connectSSE() {
+                    eventSource = new EventSource('/progress/' + taskId);
+
+                    eventSource.onmessage = (event) => {
+                        const d = JSON.parse(event.data);
+                        retryCount = 0; // 成功したらリセット
+
+                        switch (d.status) {
+                            case 'preparing':
+                                progressStatus.textContent = '準備中...';
+                                progressBar.style.width = '5%';
+                                progressPercent.textContent = '5%';
+                                break;
+
+                            case 'downloading':
+                                progressStatus.textContent = 'ダウンロード中...';
+                                progressBar.style.width = Math.max(d.progress, 10) + '%';
+                                progressPercent.textContent = d.progress + '%';
+                                break;
+
+                            case 'converting':
+                                progressStatus.textContent = 'MP3に変換中...';
+                                progressBar.style.width = '85%';
+                                progressPercent.textContent = '85%';
+                                break;
+
+                            case 'done':
+                                progressBar.style.width = '100%';
+                                progressPercent.textContent = '100%';
+                                progressStatus.textContent = '完了！';
+
+                                // 動画情報を表示
+                                if (d.thumbnail) {
+                                    document.getElementById('videoThumbnail').src = d.thumbnail;
+                                    document.getElementById('videoTitle').textContent = d.title || '';
+                                    document.getElementById('videoChannel').textContent = d.channel || '';
+                                    document.getElementById('videoDuration').textContent = d.duration || '';
+                                    videoInfo.classList.add('visible');
+                                }
+
+                                setTimeout(() => {
+                                    progressSection.classList.remove('visible');
+                                    downloadSection.classList.add('visible');
+                                    downloadLink.href = '/file/' + encodeURIComponent(d.filename);
+
+                                    const title = d.title || 'audio';
+                                    downloadLink.textContent = '📥 ' + title + '.mp3 をダウンロード';
+                                }, 600);
+
+                                eventSource.close();
+                                eventSource = null;
+                                setLoading(false);
+                                break;
+
+                            case 'error':
+                                progressSection.classList.remove('visible');
+                                showError(d.error || '不明なエラーが発生しました。');
+                                eventSource.close();
+                                eventSource = null;
+                                setLoading(false);
+                                break;
+                        }
+                    };
+
+                    eventSource.onerror = () => {
+                        if (eventSource) {
+                            eventSource.close();
+                            eventSource = null;
+                        }
+
+                        retryCount++;
+                        if (retryCount <= maxRetries) {
+                            progressStatus.textContent = '接続を再試行中... (' + retryCount + '/' + maxRetries + ')';
+                            setTimeout(connectSSE, 1000 * retryCount);
+                        } else {
+                            progressSection.classList.remove('visible');
+                            showError('接続エラーが発生しました。ページを再読み込みして再試行してください。');
+                            setLoading(false);
+                        }
+                    };
+                }
+
+                connectSSE();
+
+            } catch (err) {
+                showError('ネットワークエラーが発生しました。インターネット接続を確認してください。');
+                setLoading(false);
+            }
+        }
+    </script>
+</body>
+
+</html>

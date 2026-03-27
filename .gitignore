@@ -1,0 +1,23 @@
+# 環境ファイル
+.env
+.venv
+venv/
+ENV/
+env.bak/
+venv.bak/
+
+# キャッシュ・バイトコード
+__pycache__/
+*.py[cod]
+*$py.class
+
+# ダウンロードした動画や音声の一時ファイル
+downloads/
+*.mp3
+*.webm
+*.m4a
+*.part
+*.ytdl
+
+# Mac特有のファイル
+.DS_Store
