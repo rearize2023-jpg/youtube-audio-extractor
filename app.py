@@ -30,7 +30,7 @@ app = Flask(__name__)
 DOWNLOAD_DIR = Path(__file__).parent / "downloads"
 DOWNLOAD_DIR.mkdir(exist_ok=True)
 
-FFMPEG_PATH = os.path.expanduser("~/ffmpeg/ffmpeg")
+FFMPEG_PATH = shutil.which('ffmpeg') or os.path.expanduser("~/ffmpeg/ffmpeg")
 
 # 同時ダウンロード制限
 MAX_CONCURRENT = 5
