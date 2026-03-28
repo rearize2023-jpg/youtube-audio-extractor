@@ -214,10 +214,10 @@ def extract_audio(url, normalized_url, task_id):
             'no_warnings': True,
             'extractor_args': {'youtube': {'player_client': ['android']}},
             'concurrent_fragment_downloads': 4,
-            'retries': 3,
-            'fragment_retries': 5,
-            'socket_timeout': 30,
-            'http_chunk_size': 10485760,  # 10MB chunks
+            'retries': 15,
+            'fragment_retries': 15,
+            'socket_timeout': 10,
+            'http_chunk_size': 5242880,  # 5MB chunks to bypass throttling
         }
 
         progress_data[task_id]['status'] = 'downloading'
