@@ -212,6 +212,7 @@ def extract_audio(url, normalized_url, task_id):
             'progress_hooks': [progress_hook],
             'quiet': True,
             'no_warnings': True,
+            'extractor_args': {'youtube': {'player_client': ['android']}},
             'concurrent_fragment_downloads': 4,
             'retries': 3,
             'fragment_retries': 5,
